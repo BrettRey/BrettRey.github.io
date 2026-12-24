@@ -2,6 +2,7 @@
 'use strict';
 const main=document.querySelector('main'), header=document.querySelector('header');
 const paths={
+ previous:'<path d="M20 12H4m7-7-7 7 7 7" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"/>',
  sound:'<path d="M3 9h4l5-4v14l-5-4H3z" fill="currentColor"/><path d="M16 8q4 4 0 8M19 5q7 7 0 14"/>',
  mute:'<path d="M3 9h4l5-4v14l-5-4H3z" fill="currentColor"/><path d="m16 9 6 6m0-6-6 6"/>',
  home:'<path d="M2 11 12 3l10 8M5 10v10h5v-6h4v6h5V10"/>',
@@ -216,13 +217,66 @@ function takeTurn(spoken,n,step,b,box){
 }
 const face=i=>'art/face'+i+'.webp', picture=i=>'art/pic'+i+'.webp';
 const btn=(act,label,cls='',aria='')=>'<button type="button" data-do="'+act+'" class="'+cls+'" '+(aria?'aria-label="'+aria+'"':'')+'>'+label+'</button>';
+// Only navigation belongs on the trail. Sound settings and earned photos persist.
+const trail=[];
+let duoScreen,detailScreen;
+function remember(action){
+ // Never put a secret on the trail. Its handoff screen is already there.
+ if(page==='duo'&&duoScreen.stage==='peek')return;
+ const entry={page,scroll:main.scrollTop};
+ if(page==='chat'){
+  entry.chat={...state};
+  entry.offset=main.querySelector('.messages').scrollTop;
+  entry.interrupted=waiting;
+  if(action==='close'||action==='retry'){
+   const slot=channel(state.n);
+   entry.undo={slot,log:histories[slot].slice(),progress:progress[state.n%4]};
+  }
+ }
+ if(page==='detail'){
+  entry.detail=detailScreen;
+  if(detailScreen.fromChat)entry.chat={...state};
+ }
+ if(page==='duo')entry.duo={...duoScreen,group,nameIndex,questionIndex,guesser,secret,suggestions,idea,deck:deck.slice()};
+ trail.push(entry);
+ if(trail.length>100)trail.shift()
+}
+function previous(){
+ const entry=trail.pop();
+ if(!entry)return;
+ busyUntil=0;
+ switch(entry.page){
+  case 'home':home();break;
+  case 'groups':groupList();break;
+  case 'album':album();break;
+  case 'detail':if(entry.chat)state=entry.chat;show(entry.detail.n,entry.detail.fromChat);break;
+  case 'duo':{
+   const d=entry.duo;
+   ({group,nameIndex,questionIndex,guesser,secret,suggestions,idea,deck}=d);
+   duo(d.stage,d.x,true);break
+  }
+  case 'chat':{
+   state=entry.chat;
+   if(entry.undo){
+    const {slot,log}=entry.undo;
+    histories[slot]=log;progress[state.n%4]=entry.undo.progress;
+    if(state.closing!=null)delete resumes[slot];
+    save()
+   }
+   // A turn interrupted by Home or the album still needs its reveal and timer.
+   talk(!entry.interrupted,entry.offset);break
+  }
+ }
+ main.scrollTop=entry.scroll
+}
 function drawHeader(){
  const count=Object.keys(photos).length;
  const water=page==='home'?btn('waves','Waves '+(waves?'on':'off'),'tool laughToggle','Waves '+(waves?'on':'off')):'';
  const effect=page==='home'?btn('laughs','Laughs '+(laughs?'on':'off'),'tool laughToggle','Laughs '+(laughs?'on':'off')):'';
  const ribbon=page==='chat'&&isGroup(state.n)?'<span class="groupBadge">'+roomName(state.n)+'</span>':'';
  const audio=btn('sound',icon(sound?'sound':'mute'),'tool audio',sound?'Turn sound off':'Turn sound on');
- header.innerHTML='<div>'+(page==='home'?'':btn('home',icon('home')+'<span>Home</span>','tool homeBtn','Home'))+audio+effect+water+'</div>'+ribbon+
+ const backButton='<button class="tool backBtn" aria-label="Back" data-do="previous"'+(trail.length?'':' disabled')+'>'+icon('previous')+'<span>Back</span></button>';
+ header.innerHTML='<div>'+backButton+(page==='home'?'':btn('home',icon('home')+'<span>Home</span>','tool homeBtn','Home'))+audio+effect+water+'</div>'+ribbon+
  (page==='album'?'':btn('album',icon('album')+'My album <b>'+count+'</b>','tool albumBtn','My album, '+count+(count===1?' photo':' photos')));
 }
 function render(which,html,title){
@@ -236,10 +290,11 @@ function logo(){
  return '<h1 aria-label="What’s New?"><svg viewBox="0 0 712 190" aria-hidden="true" class="logo"><g transform="rotate(-4 356 95)" stroke-linejoin="round" stroke-linecap="round"><g stroke="#183552" stroke-width="26" transform="translate(0 8)">'+word+'</g><g stroke="#22415f" stroke-width="25">'+word+'</g><g stroke="#fff8df" fill="#fff8df" stroke-width="8">'+word+'</g><g stroke="#ffcf47" stroke-width="10"><path d="M25 66 9 57m34-12-9-18m637 8 12-17m5 37 16-6"/></g></g></svg></h1>';
 }
 function home(){
+ const group=btn('groups','<span class="groupFaces"><img alt="" src="'+face(0)+'"><img alt="" src="'+face(1)+'"></span><span class="tag">Group chats</span><i>'+icon('chat')+'</i>','friend groupFriend','Group chats');
  render('home','<section class="home">'+logo()+'<h2>Who would you like to chat with?</h2><div class="friends">'+people.map((name,i)=>{
  let count=Object.keys(photos).filter(n=>!isGroup(+n)&&n%4===i).length;
  return btn('visit:'+i,'<img alt="" src="'+face(i)+'"><span class="tag">'+name+'</span><i class="'+(resumes[i]?.step?'resume':'')+'">'+icon(count===5?'tick':'chat')+'</i>','friend f'+i,'Chat with '+name+(resumes[i]?', continue conversation':''));
- }).join('')+'</div><div class="homeActions">'+btn('groups',icon('chat')+'Group chats','tool groupsBtn')+btn('together',icon('two')+'Two players','tool together')+'</div></section>');
+ }).join('')+group+'</div><div class="homeActions">'+btn('together',icon('two')+'Play with someone here','tool together')+'</div></section>');
 }
 function groupList(){
  const rooms=groups.map(({p},i)=>{
@@ -730,7 +785,7 @@ function transcript(item,summary='',past=false){
  const photoAt=lines.length-(item.closing==null?1:2);
  return lines.map((line,i)=>line[1]===-1?'<div class="silence">A pause…</div>':i===photoAt&&item.step===3?message(line,item.n,summary):message(line)).join('')
 }
-function talk(returning=false){
+function talk(returning=false,savedScroll=null){
  const {n,step,a,b,replay}=state,p=n%4,s=stories[n],slot=channel(n),group=isGroup(n);
  // Keep completed chats and in-progress conversations on their original script.
  // With the opening still on screen it's safe to start the new branches.
@@ -804,7 +859,7 @@ function talk(returning=false){
   else takeTurn(spoken,n,step,b,box)
  }
 }
-let savedScroll=null;
+
 function album(){
  const nums=Object.keys(photos).map(Number);
  let inside=nums.length?'<div class="grid">'+nums.map(n=>btn('show:'+n,photo(n),'tile',stories[n][0])).join('')+'</div>':
@@ -812,8 +867,9 @@ function album(){
  render('album','<section class="book"><h2>My album</h2><p>'+nums.length+' of '+stories.length+' photos</p>'+inside+(!canStore?'<p>Photos are only saved until you close the game.</p>':'')+'</section>','My album')
 }
 function show(n,fromChat=false){
+ detailScreen={n,fromChat};
  const s=stories[n],p=n%4,joke=occasion(n,photos[n]).map(t=>wording({n,edition:fromChat?state.edition:photoEditions[n]},t));
- const buttons=btn(fromChat?'return':'album',fromChat?'Back to chat':icon('album')+'My album','tool')+btn('repeat:'+n,icon('replay')+'Play this chat','answer');
+ const buttons=btn('previous',fromChat?'Back to chat':icon('album')+'My album','tool')+btn('repeat:'+n,icon('replay')+'Play this chat','answer');
  render('detail',scene(photo(n),'<div class="previous">'+joke[0]+'</div>'+balloon(joke[1],p),buttons),s[0]);speak([joke[0],4],[joke[1],p])
 }
 const topics=[
@@ -900,7 +956,7 @@ const photoIdeas=['Is there an animal?','Is there something to eat?','Is it outs
 let group=0,nameIndex=0,deck=[],secret,guesser=0,suggestions=[],idea=-1,questionIndex=0;
 function shuffle(list){for(let i=list.length-1;i>0;i--){let j=Math.floor(Math.random()*(i+1));[list[i],list[j]]=[list[j],list[i]]}return list}
 const roles=['Alana','Partner'];
-const role=(i,job)=>'<span class="role role'+i+'">'+roles[i]+'</span> '+job;
+const role=(i,job)=>'<span class="role role'+i+'">'+roles[i]+'</span>'+(job.startsWith(',')?'':' ')+job;
 const quote=t=>btn('read:'+voiceKey(t),t+icon('sound'),'readLine','Hear question. '+t);
 const go=(a,t)=>btn(a,t,'answer');
 const small=(a,t)=>btn(a,t,'tool');
@@ -908,31 +964,32 @@ function newSecret(){
  if(!deck.length)deck=shuffle(stories.map((_,i)=>i));
  secret=deck.pop();suggestions=shuffle(photoIdeas.slice());idea=-1
 }
-function duo(stage,x){
+function duo(stage,x,returning=false){
+ duoScreen={stage,x};
  let title='',text='',content='',buttons='',visual='',sub='Two players',say='';
  const name=roles[guesser],pair=topics[group][1][nameIndex],prompts=bridges[group][nameIndex];
  switch(stage){
  case 'together':
-  title='Two players';text='Alana and a partner play face to face on one screen.';
-  content='<div class="modeList">'+btn('start',icon('camera')+'<span><strong>Guess the photo</strong>Hide a photo and guess it together out loud.</span>','mode')+btn('topics',icon('two')+'<span><strong>Have a chat</strong>Alana asks her partner at least three questions.</span>','mode')+'</div>';
+  title='Play with someone here';text='Sit together and take turns talking. You only need one screen.';
+  content='<div class="modeList">'+btn('start',icon('camera')+'<span><strong>Guess the photo</strong>One of you looks at a secret photo. The other asks questions to figure out what’s in it. Then switch roles.</span>','mode')+btn('topics',icon('two')+'<span><strong>Have a chat</strong>Find out something new about each other. Your partner asks the first question. Then it’s Alana’s turn to ask at least three.</span>','mode')+'</div>';
   sub='';break;
  case 'start':guesser=0;newSecret();duo('ready');return;
  case 'swap':guesser=1-guesser;newSecret();duo('ready');return;
  case 'ready':
-  title=role(1-guesser,'looks first');text=name+', look away for a moment.';buttons=go('peek','See the secret photo')+small('reverse','Switch roles');break;
+  title=role(1-guesser,', take the screen');text=name+', look away.';buttons=go('peek','Show me the secret photo')+small('reverse','Switch roles');break;
  case 'reverse':guesser=1-guesser;duo('ready');return;
  case 'peek':
-  title=role(1-guesser,'only');text='Keep the photo hidden from '+(guesser===0?'Alana':'your partner')+'.';
+  title=role(1-guesser,', remember this photo');text='Hide it before you hand the screen back.';
   visual=photo(secret);buttons=go('hide','Hide the photo');break;
  case 'hide':
-  title=role(guesser,'guesses');text='Put the screen aside. '+name+', ask questions out loud and make your guess.';
-  buttons=(idea+1<suggestions.length?small('idea','I need a question'):'')+go('reveal','Show the photo');break;
+  title=role(guesser,', what’s in the photo?');text='Ask '+(guesser?'Alana':'your partner')+' questions out loud. '+(guesser?'Alana':'Your partner')+' gives clues without naming the answer.';
+  buttons=(idea+1<suggestions.length?small('idea','I need a question'):'')+go('reveal','Show us the answer');break;
  case 'idea':
-  if(idea+1>=suggestions.length){
+  if(idea>=suggestions.length){
    title='That’s all the ideas!';text='Keep guessing out loud, or take a look at the photo.';
    buttons=go('hide','Keep guessing')+small('reveal','Show the photo');break
   }
-  idea++;title=role(guesser,'could ask');content=quote(suggestions[idea]);
+  title=role(guesser,'could ask');content=quote(suggestions[idea]);
   buttons=small('idea','I already asked that')+go('hide','Keep guessing')+small('reveal','Show the photo');break;
  case 'reveal':
   title='The secret photo';text=stories[secret][0];visual=photo(secret);
@@ -943,15 +1000,15 @@ function duo(stage,x){
   buttons=small('together','Choose a game');break;
  case 'choose':group=x;nameIndex=0;duo('people');return;
  case 'people':
-  title=topics[group][0];text='Who would you like to start with?';
+  title=topics[group][0];text='Choose who to talk about together.';
   content='<div class="names">'+topics[group][1].map(([n],i)=>small('discuss:'+i,n)).join('')+'</div>';
   buttons=small('topics','Other topics');break;
  case 'discuss':nameIndex=x;duo('begin');return;
  case 'begin':
   sub=topics[group][0]+' · '+pair[0];
-  title=role(1,'starts');content=quote(pair[1])+
-   '<div class="askThree"><h2>'+role(0,'asks at least 3 questions')+'</h2><p>Put the screen aside. Find out about your partner. Follow-ups count!</p><p>Partner, keep count while you chat.</p></div>';
-  buttons=small('partner','I’m stuck')+small('finish','I’ve asked three');break;
+  title=role(1,', ask Alana');content=quote(pair[1])+
+   '<div class="askThree"><h2>'+role(0,', answer, then ask your partner at least three questions.')+'</h2><p>Listen to each answer. A question about what your partner just said counts too.</p><p>Your partner keeps count. You can put the screen aside.</p></div>';
+  buttons=small('partner','I need a question')+small('finish','I’ve asked three');break;
  case 'partner':
   title=role(0,'can ask');sub=topics[group][0]+' · '+pair[0];
   content='<div class="pairPicks">'+option('hearPartner:0',prompts[0])+option('hearPartner:2',prompts[2])+'</div>';
@@ -973,12 +1030,13 @@ function duo(stage,x){
  const controls=buttons?'<div class="pairButtons">'+buttons+'</div>':'';
  const panel='<div class="partnerPanel">'+(sub?'<div class="pairBadge">'+icon('two')+' '+sub+'</div>':'')+'<h2>'+title+'</h2>'+(text?'<p>'+text+'</p>':'')+content+controls+'</div>';
  render('duo','<section class="twoGame '+(visual?'sideBy':'')+'">'+visual+panel+'</section>','Two players');
- if(say)speak([say])
+ if(say&&!returning)speak([say])
 }
 document.addEventListener('click',e=>{
  const b=e.target.closest('button[data-do]');if(!b)return;
  const [action,x]=b.dataset.do.split(':'),i=Number(x);
  interacted=true;
+ if(action==='previous'){previous();return}
  if(action==='waves'){waves=!waves;save();drawHeader();syncShore();return}
  if(action==='laughs'){laughs=!laughs;save();drawHeader();syncShore();return}
  if(action==='sound'){
@@ -994,6 +1052,8 @@ document.addEventListener('click',e=>{
  }
  if(action==='hear'){if(!b.querySelector('small')){b.insertAdjacentHTML('beforeend','<small>'+icon('sound')+'</small>')}speak([b.children[1].textContent,people.includes(b.children[0].textContent)?people.indexOf(b.children[0].textContent):4]);return}
  if(performance.now()<busyUntil&&['reply','aside','ask','back','swap','detail','answer','quiet','retry','close'].includes(action))return;
+ if(action!=='read')remember(action);
+ if(action==='idea')idea++;
  busyUntil=performance.now()+225;
  switch(action){
   case 'home':home();break;
@@ -1013,14 +1073,13 @@ document.addEventListener('click',e=>{
   case 'close':state.closing=i;talk();break;
   case 'ask':state.b=i;state.step=3;talk();break;
   case 'again':case 'repeat':state={n:action==='again'?state.n:i,step:0,replay:true};talk();break;
-  case 'enlarge':savedScroll=main.querySelector('.messages').scrollTop;show(i,true);break;
-  case 'return':talk(true);break;
+  case 'enlarge':show(i,true);break;
   case 'show':show(i);break;
   case 'read':speak(voiceLines[i]);break;
   default:duo(action,i)
  }
 });
 window.addEventListener('resize',()=>{if(page==='chat'){const el=main.querySelector('.messages');if(el)el.scrollTop=el.scrollHeight}});
-document.addEventListener('keydown',e=>{if(e.key==='Escape')home()});
+document.addEventListener('keydown',e=>{if(e.key==='Escape')previous()});
 home();
 })();

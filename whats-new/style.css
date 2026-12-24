@@ -298,8 +298,6 @@ figure,[data-page=detail] figure{width:min(28vw,43vh);font-size:.8em}
 }
 .homeActions{display:flex;align-items:center;justify-content:center;gap:1em;margin:0 auto 1.6vh}
 .homeActions .tool{margin:0;font-size:clamp(18px,min(2.05vw,3.1vh),36px);padding:.42em 1em}
-.groupsBtn{background:#ffdf75}
-.groupsBtn svg{color:#684207}
 [data-page=groups] #town:after{background:#1540618a}
 .groupList{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:.52em;min-height:100%;padding:max(86px,11vh) 12px 4vh;text-align:center;color:white}
 .groupList h2,.groupList p{text-shadow:0 2px 6px #173044}
@@ -332,4 +330,81 @@ figure,[data-page=detail] figure{width:min(28vw,43vh);font-size:.8em}
  .rooms{grid-template-columns:repeat(4,1fr);width:98%;gap:.6em}
  .duet img{width:9vw}
  .groupBadge{position:absolute;transform:translateX(-50%)}
+}
+
+/* Back stays in the header while the chat or activity scrolls. */
+.backBtn{padding-inline:.65em;gap:.2em}
+.backBtn:disabled{opacity:.62;cursor:default;transform:none}
+header>div{align-items:center}
+header .tool{min-height:48px}
+.groupBadge{position:static;transform:none;max-width:40%;white-space:normal;text-align:center}
+.friends{--d:min(15.8vw,30vh);gap:min(3.25vw,5vh)}
+.groupFriend{--t:#215a8b;--low:#153f65;background:#ffda71}
+.groupFaces{display:flex;justify-content:center;align-items:center;width:100%}
+.groupFaces img{width:58%;height:auto;aspect-ratio:1;border:3px solid var(--paper);box-shadow:0 0 0 2px var(--ink)}
+.groupFaces img+img{margin-left:-21%;margin-top:12%}
+.groupFriend .tag{width:104%;white-space:nowrap}
+.homeActions .together{background:#ffdf75}
+@media(max-aspect-ratio:1/1){
+ .home{padding-top:max(78px,calc(60px + env(safe-area-inset-top)));min-height:555px}
+ .home h1{width:min(79vw,46vh)}
+ .home .friends{--d:min(33vw,17.7vh);gap:calc(var(--d)*.29) 9vw;padding:1vh 0 0;justify-items:center}
+ .groupFriend{grid-column:1/-1;background:var(--t);aspect-ratio:auto;width:100%;border-radius:3em;justify-content:flex-start;height:max(48px,calc(var(--d)*.42));border-width:3px}
+ .groupFaces{width:32%}
+ .groupFaces img{width:min(10vw,6.6vh);border-width:2px}
+ .groupFaces img+img{margin-top:0;margin-left:-12%}
+ .groupFriend .tag{position:static;width:auto;box-shadow:none;background:none;color:white;font-size:clamp(18px,2.5vh,30px);border:none}
+ .groupFriend i{display:none}
+ .homeActions{margin:1vh auto 1.5vh}
+}
+@media(max-width:950px){
+ header>div{gap:7px}
+ .homeBtn span{display:none}
+ .homeBtn{width:49px;padding:0}
+}
+@media(max-width:610px){
+ header{padding-inline:9px}
+ .backBtn{padding-inline:.42em}
+ header .albumBtn{font-size:0;gap:4px;padding-inline:9px}
+ header .albumBtn svg{width:26px;height:26px}
+ header .albumBtn b{font-size:14px}
+ [data-page=home] .laughToggle{max-width:4.7em;line-height:1.12;padding:.2em .3em}
+ [data-page=home] .backBtn span,header:has(.groupBadge) .backBtn span{display:none}
+ [data-page=home] .backBtn,header:has(.groupBadge) .backBtn{width:46px;padding:0}
+ .groupBadge{font-size:14px;padding:.35em .48em;max-width:34%}
+}
+@media(max-width:385px){
+ [data-page=home] header>div{gap:4px}
+ [data-page=home] .albumBtn b{display:none}
+ [data-page=home] header .tool{font-size:14px}
+ [data-page=home] .audio,[data-page=home] .backBtn{width:43px}
+ [data-page=home] header .albumBtn{font-size:0}
+ [data-page=home] .laughToggle{max-width:4.25em}
+}
+@media(orientation:landscape) and (max-height:600px){
+ .home{min-height:315px;padding-top:55px}
+ .home h1{width:min(47vw,58vh)}
+ .home .friends{--d:min(16vw,26vh);padding-top:1.2vh}
+ .friend .tag{font-size:max(13px,calc(var(--d)*.136))}
+ .groupFriend .tag{width:auto;padding-inline:.4em}
+ .homeActions .tool,header .tool{min-height:43px}
+ .homeActions .tool{padding-block:.25em}
+ .homeActions{margin-bottom:1vh}
+}
+
+@media(orientation:landscape){
+ .home h2{background:#fffdf2df;border-radius:2em;padding:.1em .58em}
+}
+@media(orientation:landscape) and (min-height:601px){
+ .home{padding-top:max(74px,10vh)}
+ .home h1{width:min(56vw,78vh)}
+}
+@media(max-height:350px) and (orientation:landscape){
+ .home .friends{--d:24vh}
+ .home h1{width:49vh}
+ .homeActions .tool{font-size:16px}
+}
+@media(max-height:640px) and (orientation:portrait){
+ .home .friends{--d:min(31vw,16.5vh);margin-bottom:auto;margin-top:1.6vh}
+ .homeActions{margin-top:2.8vh}
 }
